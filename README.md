@@ -29,6 +29,14 @@ Avant de lancer le serveur, configurer l'émetteur et le `.env.local` (voir sect
 uv run python app.py           # Lancer (http://localhost:5000)
 ```
 
+### Lanceur Bureau (macOS)
+
+```bash
+./launcher/install.sh          # Crée « Generate FacturX.command » sur le Bureau (icône FX)
+```
+
+Un double-clic sur l'icône ouvre un Terminal qui exécute `start_server.sh` : démarrage du serveur puis ouverture du navigateur sur `http://127.0.0.1:5000` (si le serveur tourne déjà, le navigateur est simplement ouvert). Laisser la fenêtre ouverte pendant l'utilisation ; Ctrl-C ou fermeture de la fenêtre arrête le serveur. Relancer `install.sh` si le dépôt est déplacé.
+
 ## Configuration
 
 ### Émetteur (`resources/config/*.conf`)
