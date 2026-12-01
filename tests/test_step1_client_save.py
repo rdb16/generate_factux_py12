@@ -21,6 +21,8 @@ VALID_STEP1_DATA = {
     'type_code': '380',
     'currency_code': 'EUR',
     'issue_date': '2026-02-18',
+    # BR-CO-25 : date d'échéance ou conditions de paiement obligatoires
+    'due_date': '2026-03-20',
     'recipient_name': 'Client Test SARL',
     'recipient_siret': '12345678901234',
     'recipient_country_code': 'FR',
