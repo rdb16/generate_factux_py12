@@ -449,6 +449,23 @@ app = Flask(__name__, template_folder='resources/templates', static_folder='reso
 load_env_file()
 app.secret_key = os.environ.get('FLASK_SECRET_KEY') or secrets.token_hex(32)
 
+# Pages de saisie d'une facture : le compte émetteur n'y change pas
+INVOICE_ENTRY_ENDPOINTS = {'show_step1', 'show_step2', 'show_step3'}
+
+
+@app.context_processor
+def inject_nav():
+    """Données de la barre latérale, communes à toutes les pages."""
+    is_db_pg = CONFIG.get('is_db_pg') is True
+    return {'nav': {
+        'endpoint': request.endpoint,
+        'is_db_pg': is_db_pg,
+        'pa_enabled': is_db_pg and CONFIG.get('super_pdp_as_pa') is True,
+        'emitters': [{'id': eid, 'label': d['label']} for eid, d in EMITTERS.items()],
+        'current_emitter_id': current_emitter_id(),
+        'can_switch_emitter': request.endpoint not in INVOICE_ENTRY_ENDPOINTS,
+    }}
+
 TYPE_LABELS = {
     '380': 'Facture',
     '381': 'Avoir',
@@ -656,17 +673,10 @@ def dashboard():
             now_ts = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
             _log_pa(f"[{now_ts}] TOKEN ERROR — {e}")
 
-    emitters_list = [
-        {'id': eid, 'label': data['label']}
-        for eid, data in EMITTERS.items()
-    ]
-
     return render_template(
         'html/dashboard.html',
         logo_path=get_logo_url(),
         emitter=current_emitter(),
-        emitters=emitters_list,
-        current_emitter_id=current_emitter_id(),
         db_host=db_host,
         db_name=db_name,
         super_pdp_as_pa=CONFIG.get('super_pdp_as_pa', False),
