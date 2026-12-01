@@ -1,0 +1,257 @@
+{% extends "html/base.html" %}
+
+{% block title %}Clients{% endblock %}
+{% block header_title %}Clients{% endblock %}
+{% block header_extra %} - Fiches clients{% endblock %}
+{% block steps_wrapper %}{% endblock %}
+
+{% block extra_styles %}
+            .page {
+                padding: 24px 30px;
+            }
+            .notice {
+                background: #f0fff4;
+                border: 1px solid #9ae6b4;
+                border-left: 4px solid #38a169;
+                color: #276749;
+                padding: 12px 18px;
+                border-radius: 0 8px 8px 0;
+                margin-bottom: 16px;
+                font-size: 14px;
+            }
+            .notice.error {
+                background: #fff5f5;
+                border-color: #feb2b2;
+                border-left-color: #e53e3e;
+                color: #c53030;
+            }
+            .toolbar {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                margin-bottom: 16px;
+                flex-wrap: wrap;
+            }
+            .toolbar input {
+                flex: 1;
+                min-width: 220px;
+                padding: 10px 14px;
+                border: 1px solid #e2e8f0;
+                border-radius: 8px;
+                font-size: 14px;
+                background: #f8fafc;
+            }
+            .toolbar input:focus {
+                outline: none;
+                border-color: #667eea;
+                background: white;
+                box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+            }
+            .client-count {
+                font-size: 13px;
+                color: #718096;
+                white-space: nowrap;
+            }
+            .table-wrapper {
+                border: 1px solid #e2e8f0;
+                border-radius: 8px;
+                overflow: hidden;
+            }
+            .client-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 13px;
+            }
+            .client-table th {
+                text-align: left;
+                padding: 10px 16px;
+                background: #edf2f7;
+                color: #4a5568;
+                font-weight: 600;
+                font-size: 11px;
+                text-transform: uppercase;
+                letter-spacing: 0.3px;
+            }
+            .client-table td {
+                padding: 12px 16px;
+                border-bottom: 1px solid #e2e8f0;
+                color: #1a202c;
+            }
+            .client-table tr:last-child td {
+                border-bottom: none;
+            }
+            .client-table tbody tr:hover {
+                background: #f8fafc;
+            }
+            .client-table .legal-form {
+                color: #718096;
+            }
+            .client-table .col-actions {
+                text-align: right;
+                white-space: nowrap;
+            }
+            .client-table .empty-row td {
+                text-align: center;
+                color: #a0aec0;
+                font-style: italic;
+                padding: 24px 16px;
+            }
+            .btn-action {
+                padding: 10px 20px;
+                border: none;
+                border-radius: 8px;
+                cursor: pointer;
+                font-size: 14px;
+                font-weight: 500;
+                text-decoration: none;
+                display: inline-flex;
+                align-items: center;
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                color: white;
+            }
+            .btn-small {
+                padding: 5px 12px;
+                border: 1px solid #cbd5e0;
+                border-radius: 6px;
+                background: white;
+                color: #4a5568;
+                font-size: 12px;
+                cursor: pointer;
+                text-decoration: none;
+                margin-left: 6px;
+            }
+            .btn-small:hover {
+                border-color: #667eea;
+                color: #667eea;
+            }
+            .btn-small.danger:hover {
+                border-color: #e53e3e;
+                color: #e53e3e;
+            }
+            .btn-small.danger-solid {
+                background: #e53e3e;
+                border-color: #e53e3e;
+                color: white;
+            }
+            .confirm-text {
+                font-size: 12px;
+                color: #c53030;
+                font-weight: 500;
+            }
+{% endblock %}
+
+{% block content %}
+            <div class="page">
+                {% if notice == 'created' %}
+                <div class="notice">Client ajouté.</div>
+                {% elif notice == 'updated' %}
+                <div class="notice">Fiche client mise à jour.</div>
+                {% elif notice == 'deleted' %}
+                <div class="notice">Client supprimé. Les factures déjà émises ne sont pas modifiées.</div>
+                {% endif %}
+
+                {% if db_error %}
+                <div class="notice error">Impossible de lire les clients : {{ db_error }}</div>
+                {% endif %}
+
+                <div class="toolbar">
+                    <input type="text" id="clientFilter" placeholder="Filtrer par nom, SIRET ou ville..." autocomplete="off" />
+                    <span class="client-count" id="clientCount">{{ clients|length }} client{{ 's' if clients|length != 1 }}</span>
+                    <a href="{{ url_for('client_new') }}" class="btn-action">Ajouter un client</a>
+                </div>
+
+                <div class="table-wrapper">
+                    <table class="client-table">
+                        <thead>
+                            <tr>
+                                <th>Raison sociale</th>
+                                <th>SIRET</th>
+                                <th>Ville</th>
+                                <th>Modifiée le</th>
+                                <th class="col-actions"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for c in clients %}
+                            <tr data-search="{{ (c.recipient_name ~ ' ' ~ c.recipient_siret ~ ' ' ~ (c.recipient_city or ''))|lower }}">
+                                <td>
+                                    {{ c.recipient_name }}{% if c.cie_legal_form %} <span class="legal-form">({{ c.cie_legal_form }})</span>{% endif %}
+                                </td>
+                                <td>{{ c.recipient_siret }}</td>
+                                <td>{{ c.recipient_postal_code or '' }} {{ c.recipient_city or '' }}</td>
+                                <td>{{ c.updated_at.strftime('%d/%m/%Y') if c.updated_at else '' }}</td>
+                                <td class="col-actions">
+                                    <span class="row-actions">
+                                        <a href="{{ url_for('client_edit', client_id=c.id) }}" class="btn-small">Modifier</a>
+                                        <button type="button" class="btn-small danger" onclick="askDelete(this)">Supprimer</button>
+                                    </span>
+                                    <span class="row-confirm" style="display: none;">
+                                        <span class="confirm-text">Supprimer ce client ?</span>
+                                        <button type="button" class="btn-small danger-solid" onclick="deleteClient(this, {{ c.id }})">Oui, supprimer</button>
+                                        <button type="button" class="btn-small" onclick="cancelDelete(this)">Annuler</button>
+                                    </span>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr class="empty-row"><td colspan="5">Aucun client enregistré.</td></tr>
+                            {% endfor %}
+                            <tr class="empty-row" id="noMatchRow" style="display: none;"><td colspan="5">Aucun client ne correspond au filtre.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+{% endblock %}
+
+{% block scripts %}
+        <script>
+            (function () {
+                const filter = document.getElementById("clientFilter");
+                const rows = document.querySelectorAll("tr[data-search]");
+                const count = document.getElementById("clientCount");
+                const noMatch = document.getElementById("noMatchRow");
+
+                filter.addEventListener("input", function () {
+                    const q = this.value.trim().toLowerCase();
+                    let shown = 0;
+                    rows.forEach(function (row) {
+                        const match = !q || row.dataset.search.includes(q);
+                        row.style.display = match ? "" : "none";
+                        if (match) shown++;
+                    });
+                    count.textContent = shown + " client" + (shown !== 1 ? "s" : "");
+                    noMatch.style.display = rows.length > 0 && shown === 0 ? "" : "none";
+                });
+            })();
+
+            function toggleConfirm(btn, confirming) {
+                const cell = btn.closest("td");
+                cell.querySelector(".row-actions").style.display = confirming ? "none" : "";
+                cell.querySelector(".row-confirm").style.display = confirming ? "" : "none";
+            }
+
+            function askDelete(btn) {
+                toggleConfirm(btn, true);
+            }
+
+            function cancelDelete(btn) {
+                toggleConfirm(btn, false);
+            }
+
+            async function deleteClient(btn, clientId) {
+                btn.disabled = true;
+                try {
+                    const resp = await fetch("/api/clients/" + clientId, { method: "DELETE" });
+                    const data = await resp.json();
+                    if (resp.ok && data.success) {
+                        window.location.href = "/clients?ok=deleted";
+                        return;
+                    }
+                    displayErrors(data.errors || [{ field: "_form", message: "Suppression impossible" }]);
+                } catch (err) {
+                    displayErrors([{ field: "_form", message: "Erreur de communication : " + err.message }]);
+                }
+                btn.disabled = false;
+                toggleConfirm(btn, false);
+            }
+        </script>
+{% endblock %}

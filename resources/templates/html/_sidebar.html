@@ -1,0 +1,59 @@
+{# Barre latérale de navigation, incluse par base.html sur toutes les pages #}
+{% set ep = nav.endpoint %}
+<nav class="sidebar">
+    <div class="sidebar-brand">Factur-X</div>
+
+    <div class="sidebar-account">
+        <label for="navEmitterSelect">Compte</label>
+        {% if nav.can_switch_emitter and nav.emitters|length > 1 %}
+        <select id="navEmitterSelect" onchange="navSelectEmitter(this)">
+            {% for em in nav.emitters %}
+            <option value="{{ em.id }}"{% if em.id == nav.current_emitter_id %} selected{% endif %}>{{ em.label }}</option>
+            {% endfor %}
+        </select>
+        {% else %}
+        <div class="sidebar-account-name">{{ emitter.name }}</div>
+        {% endif %}
+        <div class="sidebar-hint">SIRET {{ emitter.siret }}</div>
+        {% if not nav.can_switch_emitter and nav.emitters|length > 1 %}
+        <div class="sidebar-hint">Compte figé pendant la saisie d'une facture</div>
+        {% endif %}
+    </div>
+
+    {% if nav.is_db_pg %}
+    <a href="{{ url_for('dashboard') }}" class="nav-item{% if ep == 'dashboard' %} active{% endif %}">Tableau de bord</a>
+    {% else %}
+    <span class="nav-item disabled" title="Requiert PostgreSQL (is_db_pg)">Tableau de bord</span>
+    {% endif %}
+
+    <div class="nav-section">Factures</div>
+    <a href="{{ url_for('new_invoice') }}" class="nav-item{% if ep in ('show_step1', 'show_step2', 'show_step3') %} active{% endif %}">Créer une facture/avoir</a>
+    {% if nav.pa_enabled %}
+    <a href="{{ url_for('send_to_pa') }}" class="nav-item{% if ep == 'send_to_pa' %} active{% endif %}">Envoyer vers PA</a>
+    <button type="button" class="nav-item" id="navCheckValidations" onclick="navCheckValidations()">Vérifier les validations</button>
+    <button type="button" class="nav-item" id="navFetchInvoices" onclick="navFetchInvoices()">Récupérer les documents reçus</button>
+    {% else %}
+    <span class="nav-item disabled" title="Requiert PostgreSQL et Super PDP">Envoyer vers PA</span>
+    <span class="nav-item disabled" title="Requiert PostgreSQL et Super PDP">Vérifier les validations</span>
+    <span class="nav-item disabled" title="Requiert PostgreSQL et Super PDP">Récupérer les documents reçus</span>
+    {% endif %}
+
+    <div class="nav-section">Clients</div>
+    {% if nav.is_db_pg %}
+    <a href="{{ url_for('clients_list') }}" class="nav-item{% if ep in ('clients_list', 'client_edit') %} active{% endif %}">Liste des clients</a>
+    <a href="{{ url_for('client_new') }}" class="nav-item{% if ep == 'client_new' %} active{% endif %}">Ajouter un client</a>
+    {% else %}
+    <span class="nav-item disabled" title="Requiert PostgreSQL (is_db_pg)">Liste des clients</span>
+    <span class="nav-item disabled" title="Requiert PostgreSQL (is_db_pg)">Ajouter un client</span>
+    {% endif %}
+
+    <div class="sidebar-footer">
+        <button type="button" class="nav-item danger" id="navShutdown" onclick="navToggleShutdown(true)">Terminer la session</button>
+        <div class="nav-confirm" id="navShutdownConfirm" style="display: none;">
+            <div class="nav-confirm-text">Arrêter le serveur ?</div>
+            <button type="button" class="nav-confirm-btn danger" onclick="navShutdown()">Oui, arrêter</button>
+            <button type="button" class="nav-confirm-btn" onclick="navToggleShutdown(false)">Annuler</button>
+        </div>
+    </div>
+</nav>
+<div class="nav-toast" id="navToast" role="status"></div>
