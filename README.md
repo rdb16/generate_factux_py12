@@ -15,7 +15,7 @@ Application Flask de facturation électronique au format **Factur-X** (PDF/A-3B 
 - **Numérotation automatique** (`FAC-YYYY-MM-NNNN`, séquence remise à zéro chaque mois) avec verrouillage transactionnel
 - **Envoi vers plateforme agréée** (SUPER PDP) avec suivi du statut et **vérification de validation** PA
 - **Réception des factures** reçues depuis SUPER PDP (téléchargement PDF/XML, insertion en base, consultation du PDF au clic)
-- **Gestion clients** : page Clients (liste filtrable, ajout, modification, suppression), recherche et autocomplétion SIRET à l'étape 1 ; le SIRET d'une fiche ne se modifie pas
+- **Gestion clients** : page Clients (liste filtrable, ajout, modification, suppression), recherche et autocomplétion SIRET à l'étape 1 ; chaque fiche appartient à un compte émetteur, qui ne voit que ses clients ; le SIRET d'une fiche ne se modifie pas
 
 ## Installation
 
@@ -102,6 +102,12 @@ createdb k_factur_x
 psql -d k_factur_x -f resources/sql/create_table_sent_invoices.sql
 psql -d k_factur_x -f resources/sql/create_table_client_metadata.sql
 psql -d k_factur_x -f resources/sql/create_table_incoming_invoices.sql
+```
+
+Base créée avant la version 1.8.0 : rattacher les fiches clients à leur compte (une seule fois) :
+
+```bash
+psql -d k_factur_x -v ON_ERROR_STOP=1 -f resources/sql/alter_add_client_emitter_siret.sql
 ```
 
 ### SUPER PDP (optionnel)
@@ -192,4 +198,4 @@ Projet privé SNTPK.
 
 ---
 
-**Version :** 1.7.0 | **Python :** 3.12+ | **Dernière mise à jour :** 2026-12-01
+**Version :** 1.8.0 | **Python :** 3.12+ | **Dernière mise à jour :** 2026-12-01

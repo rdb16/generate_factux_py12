@@ -436,6 +436,11 @@ def current_emitter() -> dict:
     return EMITTER
 
 
+def current_emitter_siret() -> str:
+    """SIRET du compte émetteur courant : les fiches clients lui sont rattachées."""
+    return current_emitter()['siret']
+
+
 def current_logo_path() -> str:
     """Retourne le chemin logo de l'émetteur courant."""
     eid = current_emitter_id()
@@ -718,7 +723,8 @@ def show_step1():
     if is_db_pg:
         try:
             with db_cursor() as (_conn, cursor):
-                cursor.execute("SELECT COUNT(*) FROM client_metadata")
+                cursor.execute("SELECT COUNT(*) FROM client_metadata WHERE emitter_siret = %s",
+                               (current_emitter_siret(),))
                 client_count = cursor.fetchone()[0]
         except Exception as e:
             print(f"[WARNING] Impossible de compter les clients: {e}")
@@ -784,11 +790,12 @@ def submit_step1():
             with db_cursor(commit=True) as (_conn, cursor):
                 cursor.execute(
                     """INSERT INTO client_metadata
-                       (recipient_name, cie_legal_form, recipient_siret, recipient_pepol,
-                        recipient_vat_number, recipient_address, recipient_postal_code,
-                        recipient_city, recipient_country_code)
-                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                       (emitter_siret, recipient_name, cie_legal_form, recipient_siret,
+                        recipient_pepol, recipient_vat_number, recipient_address,
+                        recipient_postal_code, recipient_city, recipient_country_code)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
                     (
+                        current_emitter_siret(),
                         data['recipient_name'],
                         data['recipient_legal_form'],
                         data['recipient_siret'],
@@ -836,10 +843,11 @@ def search_clients():
                           recipient_pepol, recipient_vat_number, recipient_address,
                           recipient_postal_code, recipient_city, recipient_country_code
                    FROM client_metadata
-                   WHERE recipient_name ILIKE %s OR recipient_siret ILIKE %s
+                   WHERE emitter_siret = %s
+                     AND (recipient_name ILIKE %s OR recipient_siret ILIKE %s)
                    ORDER BY recipient_name
                    LIMIT 10""",
-                (like_pattern, like_pattern),
+                (current_emitter_siret(), like_pattern, like_pattern),
             )
             columns = [desc[0] for desc in cursor.description]
             results = [dict(zip(columns, row)) for row in cursor.fetchall()]
@@ -903,12 +911,15 @@ def validate_client(data: dict, creating: bool) -> list[dict]:
     return errors
 
 
-def find_client_conflicts(cursor, siret: str, pepol: str, exclude_id: int = 0) -> list[dict]:
-    """Erreurs si un autre client porte déjà ce SIRET ou cet identifiant Peppol."""
+def find_client_conflicts(cursor, emitter_siret: str, siret: str, pepol: str,
+                          exclude_id: int = 0) -> list[dict]:
+    """Erreurs si un autre client du même compte porte déjà ce SIRET ou cet
+    identifiant Peppol (un même client peut exister dans deux comptes)."""
     cursor.execute(
         """SELECT recipient_siret, recipient_pepol FROM client_metadata
-           WHERE (recipient_siret = %s OR recipient_pepol = %s) AND id <> %s""",
-        (siret, pepol, exclude_id),
+           WHERE emitter_siret = %s
+             AND (recipient_siret = %s OR recipient_pepol = %s) AND id <> %s""",
+        (emitter_siret, siret, pepol, exclude_id),
     )
     errors = []
     for other_siret, other_pepol in cursor.fetchall():
@@ -934,7 +945,7 @@ def _db_error(action: str, e: Exception):
 
 @app.route('/clients')
 def clients_list():
-    """Liste des fiches clients (requiert is_db_pg=True)."""
+    """Liste des fiches clients du compte courant (requiert is_db_pg=True)."""
     if CONFIG.get('is_db_pg') is not True:
         return redirect(url_for('show_step1'))
 
@@ -946,7 +957,9 @@ def clients_list():
                           recipient_postal_code, recipient_city, recipient_country_code,
                           updated_at
                    FROM client_metadata
-                   ORDER BY recipient_name"""
+                   WHERE emitter_siret = %s
+                   ORDER BY recipient_name""",
+                (current_emitter_siret(),),
             )
             columns = [desc[0] for desc in cursor.description]
             clients = [dict(zip(columns, row)) for row in cursor.fetchall()]
@@ -986,8 +999,9 @@ def client_edit(client_id):
 
     with db_cursor() as (_conn, cursor):
         cursor.execute(
-            f"SELECT id, {', '.join(CLIENT_FIELDS)} FROM client_metadata WHERE id = %s",
-            (client_id,),
+            f"""SELECT id, {', '.join(CLIENT_FIELDS)} FROM client_metadata
+                WHERE id = %s AND emitter_siret = %s""",
+            (client_id, current_emitter_siret()),
         )
         row = cursor.fetchone()
         if row is None:
@@ -1006,7 +1020,7 @@ def client_edit(client_id):
 
 @app.route('/api/clients', methods=['POST'])
 def api_client_create():
-    """Crée une fiche client. Peppol par défaut : le SIRET."""
+    """Crée une fiche client du compte courant. Peppol par défaut : le SIRET."""
     if CONFIG.get('is_db_pg') is not True:
         return jsonify({'success': False, 'error': 'Base de données non activée'}), 404
 
@@ -1015,17 +1029,19 @@ def api_client_create():
     if errors:
         return jsonify({'success': False, 'errors': errors}), 400
     data['recipient_pepol'] = data['recipient_pepol'] or data['recipient_siret']
+    emitter_siret = current_emitter_siret()
 
     try:
         with db_cursor(commit=True) as (_conn, cursor):
-            conflicts = find_client_conflicts(cursor, data['recipient_siret'], data['recipient_pepol'])
+            conflicts = find_client_conflicts(cursor, emitter_siret,
+                                              data['recipient_siret'], data['recipient_pepol'])
             if conflicts:
                 return jsonify({'success': False, 'errors': conflicts}), 409
             cursor.execute(
-                f"""INSERT INTO client_metadata ({', '.join(CLIENT_FIELDS)})
-                    VALUES ({', '.join(['%s'] * len(CLIENT_FIELDS))})
+                f"""INSERT INTO client_metadata (emitter_siret, {', '.join(CLIENT_FIELDS)})
+                    VALUES ({', '.join(['%s'] * (len(CLIENT_FIELDS) + 1))})
                     RETURNING id""",
-                tuple(data[field] for field in CLIENT_FIELDS),
+                (emitter_siret, *(data[field] for field in CLIENT_FIELDS)),
             )
             client_id = cursor.fetchone()[0]
     except Exception as e:
@@ -1037,7 +1053,7 @@ def api_client_create():
 
 @app.route('/api/clients/<int:client_id>', methods=['PUT'])
 def api_client_update(client_id):
-    """Met à jour une fiche client, sauf son SIRET."""
+    """Met à jour une fiche client du compte courant, sauf son SIRET."""
     if CONFIG.get('is_db_pg') is not True:
         return jsonify({'success': False, 'error': 'Base de données non activée'}), 404
 
@@ -1047,9 +1063,13 @@ def api_client_update(client_id):
         return jsonify({'success': False, 'errors': errors}), 400
 
     updated = [f for f in CLIENT_FIELDS if f != 'recipient_siret']
+    emitter_siret = current_emitter_siret()
     try:
         with db_cursor(commit=True) as (_conn, cursor):
-            cursor.execute("SELECT recipient_siret FROM client_metadata WHERE id = %s", (client_id,))
+            cursor.execute(
+                "SELECT recipient_siret FROM client_metadata WHERE id = %s AND emitter_siret = %s",
+                (client_id, emitter_siret),
+            )
             row = cursor.fetchone()
             if row is None:
                 return jsonify({'success': False, 'errors': [
@@ -1057,14 +1077,15 @@ def api_client_update(client_id):
                 ]}), 404
             siret = row[0]
             data['recipient_pepol'] = data['recipient_pepol'] or siret
-            conflicts = find_client_conflicts(cursor, siret, data['recipient_pepol'], client_id)
+            conflicts = find_client_conflicts(cursor, emitter_siret, siret,
+                                              data['recipient_pepol'], client_id)
             if conflicts:
                 return jsonify({'success': False, 'errors': conflicts}), 409
             cursor.execute(
                 f"""UPDATE client_metadata
                     SET {', '.join(f'{f} = %s' for f in updated)}, updated_at = now()
-                    WHERE id = %s""",
-                (*(data[f] for f in updated), client_id),
+                    WHERE id = %s AND emitter_siret = %s""",
+                (*(data[f] for f in updated), client_id, emitter_siret),
             )
     except Exception as e:
         return _db_error('Modification', e)
@@ -1075,7 +1096,7 @@ def api_client_update(client_id):
 
 @app.route('/api/clients/<int:client_id>', methods=['DELETE'])
 def api_client_delete(client_id):
-    """Supprime une fiche client. Les factures émises gardent leur propre
+    """Supprime une fiche client du compte courant. Les factures émises gardent leur propre
     copie des coordonnées : elles ne sont pas touchées."""
     if CONFIG.get('is_db_pg') is not True:
         return jsonify({'success': False, 'error': 'Base de données non activée'}), 404
@@ -1083,8 +1104,9 @@ def api_client_delete(client_id):
     try:
         with db_cursor(commit=True) as (_conn, cursor):
             cursor.execute(
-                "DELETE FROM client_metadata WHERE id = %s RETURNING recipient_name, recipient_siret",
-                (client_id,),
+                """DELETE FROM client_metadata WHERE id = %s AND emitter_siret = %s
+                   RETURNING recipient_name, recipient_siret""",
+                (client_id, current_emitter_siret()),
             )
             row = cursor.fetchone()
     except Exception as e:
@@ -1466,7 +1488,8 @@ def count_clients():
 
     try:
         with db_cursor() as (_conn, cursor):
-            cursor.execute("SELECT COUNT(*) FROM client_metadata")
+            cursor.execute("SELECT COUNT(*) FROM client_metadata WHERE emitter_siret = %s",
+                           (current_emitter_siret(),))
             count = cursor.fetchone()[0]
             return jsonify({'count': count})
     except Exception as e:
