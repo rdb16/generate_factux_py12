@@ -9,12 +9,13 @@ Application Flask de facturation électronique au format **Factur-X** (PDF/A-3B 
 - **Génération PDF Factur-X** validée XSD, Schematron et PDF/A-3B (VeraPDF)
 - **Factures et avoirs** : type de document 380 (facture), 381 (avoir), 384 (rectificative), 389 (acompte) ; un avoir (montants positifs, EN 16931) référence obligatoirement la facture d'origine (BT-25/BT-26)
 - **Interface web** en 3 étapes : infos facture/client, lignes de facturation (TVA 0–20%, rabais, catégories d'exonération), récapitulatif + téléchargement
-- **Multi-émetteurs** : un fichier de config `.conf` par société, sélection de l'émetteur courant depuis le dashboard
+- **Navigation** par une barre latérale présente sur toutes les pages : tableau de bord, factures (création, envoi vers PA, vérification, récupération), clients, fin de session
+- **Multi-émetteurs** : un fichier de config `.conf` par société, sélection de l'émetteur courant dans la barre latérale (figée pendant la saisie d'une facture)
 - **Dashboard** avec KPI, tableau paginé des factures envoyées/reçues, filtres par date
 - **Numérotation automatique** (`FAC-YYYY-MM-NNNN`, séquence remise à zéro chaque mois) avec verrouillage transactionnel
 - **Envoi vers plateforme agréée** (SUPER PDP) avec suivi du statut et **vérification de validation** PA
 - **Réception des factures** reçues depuis SUPER PDP (téléchargement PDF/XML, insertion en base, consultation du PDF au clic)
-- **Gestion clients** : recherche, sauvegarde, autocomplétion SIRET
+- **Gestion clients** : page Clients (liste filtrable, ajout, modification, suppression), recherche et autocomplétion SIRET à l'étape 1 ; chaque fiche appartient à un compte émetteur, qui ne voit que ses clients ; le SIRET d'une fiche ne se modifie pas
 
 ## Installation
 
@@ -28,6 +29,14 @@ Avant de lancer le serveur, configurer l'émetteur et le `.env.local` (voir sect
 ```bash
 uv run python app.py           # Lancer (http://localhost:5000)
 ```
+
+### Lanceur Bureau (macOS)
+
+```bash
+./launcher/install.sh          # Crée « Generate FacturX.command » sur le Bureau (icône FX)
+```
+
+Un double-clic sur l'icône ouvre un Terminal qui exécute `start_server.sh` : démarrage du serveur puis ouverture du navigateur sur `http://127.0.0.1:5000` (si le serveur tourne déjà, le navigateur est simplement ouvert). Laisser la fenêtre ouverte pendant l'utilisation ; Ctrl-C ou fermeture de la fenêtre arrête le serveur. Relancer `install.sh` si le dépôt est déplacé.
 
 ## Configuration
 
@@ -95,6 +104,12 @@ psql -d k_factur_x -f resources/sql/create_table_client_metadata.sql
 psql -d k_factur_x -f resources/sql/create_table_incoming_invoices.sql
 ```
 
+Base créée avant la version 1.8.0 : rattacher les fiches clients à leur compte (une seule fois) :
+
+```bash
+psql -d k_factur_x -v ON_ERROR_STOP=1 -f resources/sql/alter_add_client_emitter_siret.sql
+```
+
 ### SUPER PDP (optionnel)
 
 Activer `super_pdp_as_pa=True`. Un jeton OAuth étant scopé à **une** société, les identifiants sont définis **par émetteur** dans `.env.local`, avec le suffixe déclaré par `pdp_env_suffix` :
@@ -121,7 +136,7 @@ Référence API : `https://api.superpdp.tech` (préfixe `/v1.beta`), spec OpenAP
 | Méthode | Route | Description |
 | ------- | ----- | ----------- |
 | GET | `/` | Redirige vers dashboard ou step 1 |
-| GET | `/dashboard` | Tableau de bord (KPI, factures, actions) |
+| GET | `/dashboard` | Tableau de bord (KPI, factures) |
 | POST | `/api/emitter/select` | Sélection de l'émetteur courant |
 | GET/POST | `/invoice/step1` | Infos facture/avoir + client |
 | GET | `/invoice/step2` | Lignes de facturation |
@@ -138,6 +153,13 @@ Référence API : `https://api.superpdp.tech` (préfixe `/v1.beta`), spec OpenAP
 | GET | `/api/dashboard/invoices` | Liste factures paginée (envoyées/reçues) |
 | GET | `/api/clients/search` | Recherche clients |
 | GET | `/api/clients/count` | Nombre de clients en base |
+| GET | `/clients` | Liste des fiches clients |
+| GET | `/clients/new` | Formulaire d'ajout d'un client |
+| GET | `/clients/<id>/edit` | Formulaire de modification d'un client |
+| POST | `/api/clients` | Création d'une fiche client |
+| PUT | `/api/clients/<id>` | Modification d'une fiche client (hors SIRET) |
+| DELETE | `/api/clients/<id>` | Suppression d'une fiche client |
+| POST | `/api/shutdown` | Fin de session : arrêt du serveur |
 
 ## Structure
 
@@ -176,4 +198,4 @@ Projet privé SNTPK.
 
 ---
 
-**Version :** 1.6.0 | **Python :** 3.12+ | **Dernière mise à jour :** 2026-07-23
+**Version :** 1.8.0 | **Python :** 3.12+ | **Dernière mise à jour :** 2026-12-01

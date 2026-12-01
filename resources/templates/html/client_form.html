@@ -1,0 +1,185 @@
+{% extends "html/base.html" %}
+
+{% block title %}{{ 'Modifier un client' if client else 'Ajouter un client' }}{% endblock %}
+{% block body_max_width %}800px{% endblock %}
+{% block header_title %}{{ 'Modifier un client' if client else 'Ajouter un client' }}{% endblock %}
+{% block header_extra %} - Fiches clients{% endblock %}
+{% block steps_wrapper %}{% endblock %}
+
+{% block extra_styles %}
+            form {
+                padding: 30px;
+            }
+            .field-row {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+                gap: 16px;
+                margin-bottom: 16px;
+            }
+            .field-group {
+                display: flex;
+                flex-direction: column;
+                margin-bottom: 16px;
+            }
+            .field-row .field-group {
+                margin-bottom: 0;
+            }
+            .field-group label {
+                font-size: 13px;
+                font-weight: 500;
+                color: #4a5568;
+                margin-bottom: 6px;
+            }
+            .field-group label .required {
+                color: #e53e3e;
+                margin-left: 2px;
+            }
+            .field-group label .optional {
+                color: #a0aec0;
+                font-weight: 400;
+                font-size: 11px;
+                margin-left: 4px;
+            }
+            .field-group input,
+            .field-group select {
+                padding: 11px 14px;
+                border: 1px solid #e2e8f0;
+                border-radius: 8px;
+                font-size: 14px;
+                background: #f8fafc;
+            }
+            .field-group input:focus,
+            .field-group select:focus {
+                outline: none;
+                border-color: #667eea;
+                background: white;
+                box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+            }
+            .field-group input[readonly] {
+                background-color: #edf2f7;
+                color: #4a5568;
+                cursor: not-allowed;
+            }
+            .field-group input.error,
+            .field-group select.error {
+                border-color: #e53e3e;
+                background-color: #fff5f5;
+            }
+            .field-hint {
+                font-size: 11px;
+                color: #a0aec0;
+                margin-top: 4px;
+            }
+            .form-actions {
+                display: flex;
+                justify-content: flex-end;
+                gap: 12px;
+                margin-top: 14px;
+                padding-top: 20px;
+                border-top: 1px solid #e2e8f0;
+            }
+{% endblock %}
+
+{% block content %}
+            <form id="clientForm" autocomplete="off"
+                  data-method="{{ 'PUT' if client else 'POST' }}"
+                  data-action="{{ '/api/clients/' ~ client.id if client else '/api/clients' }}"
+                  data-done="{{ 'updated' if client else 'created' }}">
+                <div class="field-group">
+                    <label for="recipient_name">Raison sociale<span class="required">*</span></label>
+                    <input type="text" name="recipient_name" id="recipient_name"
+                           value="{{ client.recipient_name if client }}" maxlength="255" required />
+                </div>
+
+                <div class="field-row">
+                    <div class="field-group">
+                        <label for="cie_legal_form">Forme juridique<span class="optional">(optionnel)</span></label>
+                        <input type="text" name="cie_legal_form" id="cie_legal_form"
+                               value="{{ client.cie_legal_form if client }}" placeholder="SARL, SAS, EI..." maxlength="20" />
+                    </div>
+                    <div class="field-group">
+                        <label for="recipient_siret">SIRET<span class="required">*</span></label>
+                        {% if client %}
+                        <input type="text" id="recipient_siret" value="{{ client.recipient_siret }}" readonly />
+                        <div class="field-hint">Le SIRET ne se modifie pas : un autre SIRET est un autre établissement, à ajouter comme nouveau client.</div>
+                        {% else %}
+                        <input type="text" name="recipient_siret" id="recipient_siret"
+                               placeholder="12345678901234" maxlength="14" required />
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="field-row">
+                    <div class="field-group">
+                        <label for="recipient_pepol">Identifiant Peppol<span class="optional">(optionnel)</span></label>
+                        <input type="text" name="recipient_pepol" id="recipient_pepol"
+                               value="{{ client.recipient_pepol if client }}" placeholder="Par défaut : le SIRET" maxlength="32" />
+                    </div>
+                    <div class="field-group">
+                        <label for="recipient_vat_number">TVA intracommunautaire<span class="optional">(optionnel)</span></label>
+                        <input type="text" name="recipient_vat_number" id="recipient_vat_number"
+                               value="{{ client.recipient_vat_number if client }}" placeholder="FR12345678901" maxlength="20" />
+                    </div>
+                </div>
+
+                <div class="field-group">
+                    <label for="recipient_address">Adresse<span class="optional">(optionnel)</span></label>
+                    <input type="text" name="recipient_address" id="recipient_address"
+                           value="{{ client.recipient_address if client }}" placeholder="10 rue de la République" maxlength="500" />
+                </div>
+
+                <div class="field-row">
+                    <div class="field-group">
+                        <label for="recipient_postal_code">Code postal<span class="optional">(optionnel)</span></label>
+                        <input type="text" name="recipient_postal_code" id="recipient_postal_code"
+                               value="{{ client.recipient_postal_code if client }}" placeholder="75001" maxlength="10" />
+                    </div>
+                    <div class="field-group">
+                        <label for="recipient_city">Ville<span class="optional">(optionnel)</span></label>
+                        <input type="text" name="recipient_city" id="recipient_city"
+                               value="{{ client.recipient_city if client }}" placeholder="Paris" maxlength="100" />
+                    </div>
+                    <div class="field-group">
+                        <label for="recipient_country_code">Pays<span class="required">*</span></label>
+                        <select name="recipient_country_code" id="recipient_country_code" required>
+                            {% set selected_country = client.recipient_country_code if client and client.recipient_country_code else 'FR' %}
+                            {% for code, label in countries.items() %}
+                            <option value="{{ code }}"{% if code == selected_country %} selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <a href="{{ url_for('clients_list') }}" class="btn btn-secondary">Annuler</a>
+                    <button type="submit" class="btn btn-primary" id="btnSave">Enregistrer</button>
+                </div>
+            </form>
+{% endblock %}
+
+{% block scripts %}
+        <script>
+            document.getElementById("clientForm").addEventListener("submit", async function (e) {
+                e.preventDefault();
+                clearErrors();
+                const form = e.target;
+                const btn = document.getElementById("btnSave");
+                btn.disabled = true;
+                try {
+                    const resp = await fetch(form.dataset.action, {
+                        method: form.dataset.method,
+                        body: new FormData(form),
+                    });
+                    const data = await resp.json();
+                    if (resp.ok && data.success) {
+                        window.location.href = "/clients?ok=" + form.dataset.done;
+                        return;
+                    }
+                    displayErrors(data.errors || [{ field: "_form", message: "Enregistrement impossible" }]);
+                } catch (err) {
+                    displayErrors([{ field: "_form", message: "Erreur de communication : " + err.message }]);
+                }
+                btn.disabled = false;
+            });
+        </script>
+{% endblock %}

@@ -11,13 +11,165 @@
                 font-family:
                     -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
                     sans-serif;
-                max-width: {% block body_max_width %}1100px{% endblock %};
-                margin: 0 auto;
-                padding: 40px 20px;
+                margin: 0;
                 background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
                 min-height: 100vh;
             }
+            .app-layout {
+                display: flex;
+                min-height: 100vh;
+            }
+            .app-main {
+                flex: 1;
+                min-width: 0;
+                padding: 40px 20px;
+            }
+
+            /* Barre latérale */
+            .sidebar {
+                width: 250px;
+                flex-shrink: 0;
+                position: sticky;
+                top: 0;
+                height: 100vh;
+                overflow-y: auto;
+                display: flex;
+                flex-direction: column;
+                gap: 2px;
+                padding: 22px 14px;
+                background: #1a1a2e;
+                color: #cbd5e0;
+            }
+            .sidebar-brand {
+                font-size: 18px;
+                font-weight: 700;
+                color: white;
+                padding: 0 10px 16px;
+            }
+            .sidebar-account {
+                padding: 12px 10px;
+                margin-bottom: 10px;
+                border-radius: 8px;
+                background: rgba(255, 255, 255, 0.06);
+            }
+            .sidebar-account label {
+                display: block;
+                font-size: 11px;
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+                color: #a0aec0;
+                margin-bottom: 6px;
+            }
+            .sidebar-account select {
+                width: 100%;
+                padding: 7px 8px;
+                border: 1px solid #4a5568;
+                border-radius: 6px;
+                background: #16213e;
+                color: white;
+                font-size: 13px;
+                cursor: pointer;
+            }
+            .sidebar-account-name {
+                color: white;
+                font-size: 14px;
+                font-weight: 500;
+            }
+            .sidebar-hint {
+                font-size: 11px;
+                color: #a0aec0;
+                margin-top: 6px;
+            }
+            .nav-section {
+                font-size: 11px;
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+                color: #a0aec0;
+                padding: 16px 10px 6px;
+            }
+            .nav-item {
+                display: block;
+                width: 100%;
+                padding: 9px 12px;
+                border: none;
+                border-radius: 6px;
+                background: none;
+                color: #e2e8f0;
+                font: inherit;
+                font-size: 14px;
+                text-align: left;
+                text-decoration: none;
+                cursor: pointer;
+                transition: background 0.15s;
+            }
+            .nav-item:hover {
+                background: rgba(255, 255, 255, 0.08);
+            }
+            .nav-item.active {
+                background: #667eea;
+                color: white;
+            }
+            .nav-item.disabled,
+            .nav-item:disabled {
+                opacity: 0.45;
+                cursor: not-allowed;
+                background: none;
+            }
+            .nav-item.danger {
+                color: #feb2b2;
+            }
+            .nav-item.danger:hover {
+                background: rgba(229, 62, 62, 0.2);
+            }
+            .sidebar-footer {
+                margin-top: auto;
+                padding-top: 16px;
+                border-top: 1px solid rgba(255, 255, 255, 0.1);
+            }
+            .nav-confirm {
+                padding: 6px 12px;
+            }
+            .nav-confirm-text {
+                font-size: 13px;
+                color: #feb2b2;
+                margin-bottom: 8px;
+            }
+            .nav-confirm-btn {
+                padding: 6px 12px;
+                border: 1px solid #4a5568;
+                border-radius: 6px;
+                background: none;
+                color: #e2e8f0;
+                font-size: 12px;
+                cursor: pointer;
+            }
+            .nav-confirm-btn.danger {
+                background: #e53e3e;
+                border-color: #e53e3e;
+                color: white;
+            }
+            .nav-toast {
+                position: fixed;
+                right: 24px;
+                bottom: 24px;
+                max-width: 420px;
+                padding: 12px 18px;
+                border-left: 4px solid #38a169;
+                border-radius: 8px;
+                background: #1a1a2e;
+                color: white;
+                font-size: 14px;
+                box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+                display: none;
+                z-index: 1000;
+            }
+            .nav-toast.error {
+                border-left-color: #e53e3e;
+            }
+
             .container {
+                max-width: {% block body_max_width %}1100px{% endblock %};
+                margin: 0 auto;
                 background: white;
                 border-radius: 12px;
                 box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
@@ -152,8 +304,22 @@
             }
             {% block extra_styles %}{% endblock %}
 
+            @media (max-width: 900px) {
+                .app-layout {
+                    flex-direction: column;
+                }
+                .sidebar {
+                    width: auto;
+                    height: auto;
+                    position: static;
+                }
+                .sidebar-footer {
+                    margin-top: 12px;
+                }
+            }
+
             @media (max-width: 600px) {
-                body {
+                .app-main {
                     padding: 20px 10px;
                 }
                 {% block responsive_styles %}{% endblock %}
@@ -161,6 +327,9 @@
         </style>
     </head>
     <body>
+        <div class="app-layout">
+        {% include "html/_sidebar.html" %}
+        <main class="app-main">
         <div class="container">
             <div class="header">
                 <img src="{{ logo_path }}" alt="Logo" class="header-logo" />
@@ -202,8 +371,116 @@
 
             {% block content %}{% endblock %}
         </div>
+        </main>
+        </div>
 
         <script>
+            // --- Barre latérale ------------------------------------------------
+            var navToastTimer = null;
+
+            function navToast(message, isError) {
+                var toast = document.getElementById("navToast");
+                toast.textContent = message;
+                toast.className = "nav-toast" + (isError ? " error" : "");
+                toast.style.display = "block";
+                clearTimeout(navToastTimer);
+                navToastTimer = setTimeout(function () { toast.style.display = "none"; }, 7000);
+            }
+
+            async function navSelectEmitter(sel) {
+                sel.disabled = true;
+                try {
+                    var resp = await fetch("/api/emitter/select", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ emitter_id: sel.value }),
+                    });
+                    if (resp.ok) {
+                        // Une fiche client appartient à un compte : revenir à la liste
+                        if (/^\/clients\/\d+\/edit$/.test(window.location.pathname)) {
+                            window.location.href = "/clients";
+                        } else {
+                            // Recharger pour refléter l'émetteur (en-tête, logo, SIRET)
+                            window.location.reload();
+                        }
+                        return;
+                    }
+                    navToast("Changement de compte refusé", true);
+                } catch (err) {
+                    navToast("Erreur de changement de compte : " + err.message, true);
+                }
+                sel.disabled = false;
+            }
+
+            // Lance une action de la barre (bouton désactivé pendant l'appel)
+            async function navRunAction(buttonId, busyLabel, url) {
+                var btn = document.getElementById(buttonId);
+                var label = btn ? btn.textContent : "";
+                if (btn) {
+                    btn.disabled = true;
+                    btn.textContent = busyLabel;
+                }
+                try {
+                    var resp = await fetch(url, { method: "POST" });
+                    return await resp.json();
+                } catch (err) {
+                    return { error: err.message };
+                } finally {
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.textContent = label;
+                    }
+                }
+            }
+
+            // Vérifie les validations PA ; silent : sans message (lancement auto)
+            async function navCheckValidations(options) {
+                var silent = options && options.silent;
+                var data = await navRunAction("navCheckValidations", "Vérification...",
+                    "/api/dashboard/check-validations");
+                if (data.error) {
+                    if (!silent) navToast("Vérification impossible : " + data.error, true);
+                    return;
+                }
+                if (!silent) {
+                    navToast(data.checked === 0
+                        ? "Aucune facture en attente de validation."
+                        : data.checked + " facture(s) vérifiée(s) : " + data.validated
+                          + " validée(s), " + data.not_validated + " non validée(s).");
+                }
+                window.dispatchEvent(new CustomEvent("facturx:validations-checked", { detail: data }));
+            }
+
+            async function navFetchInvoices() {
+                var data = await navRunAction("navFetchInvoices", "Récupération...",
+                    "/api/dashboard/fetch-invoices");
+                if (data.error) {
+                    navToast("Récupération impossible : " + data.error, true);
+                    return;
+                }
+                var msg = data.fetched + " document(s) chez Super PDP : " + data.inserted
+                    + " nouveau(x), " + data.skipped + " déjà en base";
+                if (data.errors > 0) msg += ", " + data.errors + " en erreur";
+                navToast(msg + ".", data.errors > 0);
+                window.dispatchEvent(new CustomEvent("facturx:invoices-fetched", { detail: data }));
+            }
+
+            function navToggleShutdown(confirming) {
+                document.getElementById("navShutdown").style.display = confirming ? "none" : "";
+                document.getElementById("navShutdownConfirm").style.display = confirming ? "" : "none";
+            }
+
+            async function navShutdown() {
+                try {
+                    await fetch("/api/shutdown", { method: "POST" });
+                } catch (err) {
+                    // Le serveur s'arrête : la réponse peut ne jamais arriver
+                }
+                document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;color:white;"><h2>Session terminée. Le serveur est arrêté.</h2></div>';
+            }
+
+            // --- Erreurs de formulaire -----------------------------------------
+
             function clearErrors() {
                 document.getElementById("errorsContainer").style.display = "none";
                 document.getElementById("errorsList").innerHTML = "";

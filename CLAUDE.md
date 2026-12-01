@@ -78,11 +78,15 @@ globaux + identité) ; les autres fichiers ne portent que l'identité d'un
 
 ### Templates Jinja2 (`resources/templates/html/`)
 
+- `base.html` : mise en page commune ; inclut `_sidebar.html`, la barre
+  latérale de navigation (données injectées par `inject_nav()`)
 - `invoice_step1.html` : Formulaire initial (POST vers `/invoice/step1`)
 - `invoice_step2.html` : Lignes + totaux (POST vers `/invoice`)
 - `invoice_step3.html` : Récapitulatif après génération
-- `dashboard.html` : KPI, listes envoyées/reçues, actions PA
+- `dashboard.html` : KPI, listes envoyées/reçues
 - `send_to_pa.html` : Envoi groupé des factures PENDING
+- `clients.html` : Liste des fiches clients (modifier, supprimer)
+- `client_form.html` : Ajout ou modification d'une fiche client
 
 ## Markdown (markdownlint)
 
