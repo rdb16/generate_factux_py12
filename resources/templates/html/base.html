@@ -396,8 +396,13 @@
                         body: JSON.stringify({ emitter_id: sel.value }),
                     });
                     if (resp.ok) {
-                        // Recharger pour refléter l'émetteur (en-tête, logo, SIRET)
-                        window.location.reload();
+                        // Une fiche client appartient à un compte : revenir à la liste
+                        if (/^\/clients\/\d+\/edit$/.test(window.location.pathname)) {
+                            window.location.href = "/clients";
+                        } else {
+                            // Recharger pour refléter l'émetteur (en-tête, logo, SIRET)
+                            window.location.reload();
+                        }
                         return;
                     }
                     navToast("Changement de compte refusé", true);
